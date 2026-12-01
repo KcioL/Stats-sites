@@ -1289,11 +1289,7 @@ function rendreExtras(cles, libPeriode) {
   $('badge-erreurs').hidden = !totErr;
   $('badge-erreurs').className = 'badge baisse';
   $('badge-erreurs').textContent = `${nf.format(totErr)} erreur${totErr > 1 ? 's' : ''}`;
-  const alerte = $('alerte-sante');
-  const errAuj = Object.values(sommeObjet([jourDe()], 'erreurs')).reduce((s, n) => s + n, 0);
-  alerte.hidden = !errAuj;
-  alerte.textContent = errAuj > 9 ? '9+' : String(errAuj);
-  alerte.title = `${errAuj} erreur${errAuj > 1 ? 's' : ''} aujourd'hui`;
+  majAlerteSante();
   barresListe('liste-erreurs-pages', Object.entries(errParPage).sort((a, b) => b[1] - a[1]).slice(0, 20)
     .map(([k, n]) => ({ nom: nomPage(k), valeur: n, texte: nf.format(n), couleur: tous ? couleurSite(k) : '#F0697C' })), `Aucune page touchée sur ${libPeriode}.`);
   $('note-erreurs-pages').textContent = tous ? 'Erreurs par site' : 'Erreurs par page';
@@ -1337,6 +1333,39 @@ function rendreExtras(cles, libPeriode) {
   rendreDirect();
   rendreEtatSuivi();
 }
+// ---------- Pastille rouge de l'onglet Santé : les erreurs pas encore vues ----------
+// Une erreur est « vue » dès qu'on ouvre l'onglet Santé : la pastille disparaît, et revient à la prochaine
+// erreur. Le moment de la dernière visite est gardé dans ce navigateur.
+const CLE_ERREURS_VUES = 'tdb:erreurs-vues';
+let erreursVuesJusqua = 0;
+try { erreursVuesJusqua = Number(localStorage.getItem(CLE_ERREURS_VUES)) || 0; } catch (e) { /* rien */ }
+// toutes les erreurs détaillées (tous les sites), avec leur heure
+function toutesLesErreurs() {
+  const res = [];
+  for (const [id, d] of Object.entries(donnees)) {
+    for (const [c, j] of Object.entries((d && d.jours) || {})) for (const b of Object.values((j && j.bugs) || {})) {
+      if (b && typeof b.t === 'number') res.push({ site: id, jour: c, t: b.t });
+    }
+  }
+  return res;
+}
+function majAlerteSante() {
+  const alerte = $('alerte-sante');
+  const erreurs = toutesLesErreurs();
+  // première visite du tableau sur ce navigateur : seules les erreurs du jour comptent comme nouvelles
+  const depuis = erreursVuesJusqua || Date.parse(`${jourDe()}T00:00:00`);
+  const nouvelles = erreurs.filter((b) => b.t > depuis).length;
+  if (onglet === 'sante' && erreurs.length) { marquerErreursVues(erreurs); alerte.hidden = true; return; }
+  alerte.hidden = !nouvelles;
+  alerte.textContent = nouvelles > 9 ? '9+' : String(nouvelles);
+  alerte.title = `${nouvelles} nouvelle${nouvelles > 1 ? 's' : ''} erreur${nouvelles > 1 ? 's' : ''} depuis ta dernière visite de l'onglet Santé`;
+}
+function marquerErreursVues(erreurs = toutesLesErreurs()) {
+  const derniere = Math.max(Date.now(), ...erreurs.map((b) => b.t));
+  erreursVuesJusqua = derniere;
+  try { localStorage.setItem(CLE_ERREURS_VUES, String(derniere)); } catch (e) { /* rien */ }
+}
+
 // ---------- État du suivi : chaque site envoie-t-il les nouveaux chiffres ? ----------
 let testRegles = {};   // { base: 'ok' | 'refus' | 'erreur' | 'en-cours' }
 function rendreEtatSuivi() {
@@ -1519,6 +1548,7 @@ function montrerOnglet(nom, animer = true) {
   onglet = nom;
   // en ouvrant Santé : on vérifie une fois que chaque base accepte les nouveaux chiffres
   if (nom === 'sante' && !reglesVerifiees) { reglesVerifiees = true; setTimeout(verifierRegles, 0); }
+  if (nom === 'sante') { marquerErreursVues(); $('alerte-sante').hidden = true; }
   document.body.dataset.onglet = nom;
   document.querySelectorAll('.pilule[data-onglet]').forEach((p) => {
     p.classList.toggle('actif', p.dataset.onglet === nom);
