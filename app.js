@@ -737,7 +737,7 @@ const heureDe = (t) => heureParis(new Date(t));
 function journal(objJours, cles, filtre = () => true) {
   const res = [];
   for (const c of cles) for (const [id, e] of Object.entries((objJours[c] && objJours[c].journal) || {})) {
-    if (e && typeof e.t === 'number' && filtre(e)) res.push({ id, jour: c, a: e.a, p: e.p, t: e.t, m: typeof e.m === 'number' ? e.m : 0, j: typeof e.j === 'string' ? e.j : '', d: typeof e.d === 'number' ? e.d : 0, x: e.x === true });
+    if (e && typeof e.t === 'number' && filtre(e)) res.push({ id, jour: c, a: e.a, p: e.p, t: e.t, m: typeof e.m === 'number' ? e.m : 0, j: typeof e.j === 'string' ? e.j : '', d: typeof e.d === 'number' ? e.d : 0, x: e.x === true, noms: typeof e.n === 'string' && e.n ? e.n.split('|') : [] });
   }
   return res.sort((x, y) => y.t - x.t);
 }
@@ -814,6 +814,7 @@ function rendrePartie() {
     const der = joueurs[joueurs.length - 1];
     if (joueurs.length > 1 && (der.h !== joueurs[0].h || der.b !== joueurs[0].b)) lignes.push([`Joueurs à la dernière ${unite ? unite[0] : 'manche'}`, texteJoueurs(der)]);
   } else if (partie) lignes.push(['Joueurs', 'pas noté (partie d’avant la mise à jour)']);
+  if (partie && e.noms.length) lignes.push([e.noms.length > 1 ? 'Pseudos' : 'Pseudo', e.noms.map((n) => n.replace(/\s*\(bot\)$/, ' 🤖')).join(', ')]);
   if (partie && e.d) lignes.push(['Durée', dureeTexte(e.d)]);
   if (partie && (e.d || e.x)) lignes.push(['Fin', e.x ? 'allée jusqu’au bout' : 'abandonnée en cours de route']);
   if (partie) lignes.push(['Partie du jour', `${nf.format(rang)}${rang === 1 ? 're' : 'e'} sur ${nf.format(duJour.length)}`]);
@@ -1258,6 +1259,8 @@ function rendreExtras(cles, libPeriode) {
   const jeuxSite = !tous && avecParties(selection);
   carteVide('jeux', !jeuxSite);
   if (jeuxSite) rendreCarteJeux(cles, libPeriode);
+  carteVide('liste-parties', !jeuxSite);
+  if (jeuxSite) rendreListeParties(cles, libPeriode);
 
   // --- Santé : erreurs ---
   const bugs = [];
@@ -1385,6 +1388,57 @@ $('choix-contenus').addEventListener('click', (e) => {
   typeContenu = b.dataset.type;
   rendre();
 });
+
+// ---------- Toutes les parties : quand, quel jeu, combien de joueurs et lesquels, sans ouvrir de fiche ----------
+let partiesAffichees = 30;
+function rendreListeParties(cles, libPeriode) {
+  const toutes = journal(jours, cles, (e) => estPartie(e.a));
+  // le filtre « jeu » : les jeux joués sur la période
+  const sel = $('filtre-jeu');
+  const jeuxJoues = [...new Set(toutes.map((e) => e.p))].sort((a, b) => nomPage(a).localeCompare(nomPage(b), 'fr'));
+  const choisi = sel.value;
+  sel.innerHTML = `<option value="">Tous les jeux</option>${jeuxJoues.map((p) => `<option value="${echapper(p)}">${echapper(nomPage(p))}</option>`).join('')}`;
+  sel.value = jeuxJoues.includes(choisi) ? choisi : '';
+  const cherche = $('filtre-joueur').value.trim().toLowerCase();
+  const liste = toutes.filter((e) => (!sel.value || e.p === sel.value)
+    && (!cherche || e.noms.some((n) => n.toLowerCase().includes(cherche))));
+  const fmtH = new Intl.DateTimeFormat('fr-FR', { timeZone: FUSEAU, hour: '2-digit', minute: '2-digit' });
+  const auj = jourDe();
+  const quand = (e) => (e.jour === auj ? "aujourd'hui" : e.jour === decaler(auj, -1) ? 'hier' : fmt(e.jour, { weekday: 'short', day: 'numeric', month: 'short' }));
+  $('note-liste-parties').textContent = `${nf.format(liste.length)} partie${liste.length > 1 ? 's' : ''}${liste.length !== toutes.length ? ` sur ${nf.format(toutes.length)}` : ''} · ${libPeriode} · touche une partie pour son détail`;
+  $('lignes-parties').innerHTML = liste.length ? liste.slice(0, partiesAffichees).map((e) => {
+    const compo = lireJoueurs(e.j);
+    const nb = e.noms.length || (compo[0] ? compo[0].h + compo[0].b : 0);
+    const unite = uniteManches(selection, e.p);
+    const infos = [MODES[e.a] ? (e.a === 'parties-en-ligne' ? '🌐 en ligne' : '📱 sur un téléphone') : nomMode(e.a)];
+    if (unite && e.m) infos.push(`${nf.format(e.m)} ${e.m > 1 ? unite[1] : unite[0]}`);
+    const noms = e.noms.length
+      ? e.noms.map((n) => `<span class="pseudo${/\(bot\)$/.test(n) ? ' bot' : ''}">${echapper(n.replace(/\s*\(bot\)$/, ' 🤖'))}</span>`).join('')
+      : `<span class="sans-pseudo">${nb ? `${nb} joueur${nb > 1 ? 's' : ''}, pseudos pas notés` : 'joueurs pas notés'}</span>`;
+    const fin = e.x ? '<span class="fin-ok" title="Allée jusqu’au bout">✓</span>' : e.d ? '<span class="fin-ko" title="Abandonnée en cours de route">✗</span>' : '';
+    return `<li class="ligne-partie" data-id="${echapper(e.id)}" data-p="${echapper(e.p)}" tabindex="0" role="button">
+      <span class="lp-quand"><b>${fmtH.format(new Date(e.t))}</b><small>${quand(e)}</small></span>
+      <span class="lp-jeu"><b>${echapper(nomPage(e.p))}</b><small>${infos.join(' · ')}</small></span>
+      <span class="lp-joueurs">${nb ? `<span class="nb-joueurs" title="${nb} joueur${nb > 1 ? 's' : ''}">${nb}</span>` : ''}${noms}</span>
+      <span class="lp-fin">${e.d ? `<small>${dureeTexte(e.d)}</small>` : ''}${fin}</span>
+    </li>`;
+  }).join('') : `<li class="vide-doux">${toutes.length ? 'Aucune partie ne correspond.' : `Pas de partie sur ${libPeriode}.`}</li>`;
+  $('plus-parties').hidden = liste.length <= partiesAffichees;
+  $('plus-parties').textContent = `Afficher plus (${nf.format(liste.length - partiesAffichees)} de plus)`;
+}
+$('filtre-jeu').addEventListener('change', () => { partiesAffichees = 30; rendre(); });
+let attenteFiltre = 0;
+$('filtre-joueur').addEventListener('input', () => { clearTimeout(attenteFiltre); attenteFiltre = setTimeout(() => { partiesAffichees = 30; rendre(); }, 250); });
+$('plus-parties').addEventListener('click', () => { partiesAffichees += 30; rendre(); });
+// une partie touchée : sa fiche s'ouvre directement sur son détail (joueurs, manches, durée)
+function ouvrirPartie(li) {
+  ouvrirFiche(li.dataset.p);
+  partieChoisie = li.dataset.id;
+  rendreFiche();
+  setTimeout(() => { const z = $('fiche-partie'); if (!z.hidden) z.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 350);
+}
+$('lignes-parties').addEventListener('click', (e) => { const li = e.target.closest('.ligne-partie'); if (li) ouvrirPartie(li); });
+$('lignes-parties').addEventListener('keydown', (e) => { const li = e.target.closest('.ligne-partie'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ouvrirPartie(li); } });
 
 // ---------- Parties en détail : durée, parties finies, rejouées ----------
 function rendreCarteJeux(cles, libPeriode) {
@@ -1726,6 +1780,12 @@ function remplirDemo() {
               ed.m = 1 + Math.floor(alea() * 8);
               ed.j = Array.from({ length: ed.m }, (_, i) => { if (i && alea() < 0.2 && h + b > 2) { if (b && alea() < 0.5) b--; else h--; } return b ? `${h}+${b}` : `${h}`; }).join(',');
             } else ed.j = String(h);
+            // pseudos (certains joueurs gardent « Joueur 2 »), les bots marqués « (bot) »
+            const pool = ['Loïck', 'Camille', 'Léa', 'Hugo', 'Manon', 'Théo', 'Inès'];
+            const depart = Math.floor(alea() * pool.length);
+            const premiers = lireJoueurs(ed.j)[0] || { h, b: 0 };
+            ed.n = [...Array.from({ length: premiers.h }, (_, i) => (alea() < 0.15 ? `Joueur ${i + 1}` : pool[(depart + i) % pool.length])),
+              ...Array.from({ length: premiers.b }, (_, i) => `Bot ${i + 1} (bot)`)].join('|');
           }
         }
       }

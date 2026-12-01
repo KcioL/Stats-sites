@@ -207,6 +207,10 @@
                   ".write": "data.parent().exists() && !data.exists() && $id.matches(/^[a-z0-9-]{6,40}$/)",
                   ".validate": "newData.isBoolean() && newData.val() == true"
                 },
+                "n": {
+                  ".write": "data.parent().exists() && !data.exists() && $id.matches(/^[a-z0-9-]{6,40}$/)",
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 400"
+                },
                 "$autre": {
                   ".validate": false
                 }

@@ -436,6 +436,32 @@ body[data-onglet="pages"] .classement { max-height: 460px; }
 .jour-resultats td:first-child { width: 28px; padding-right: 0; }
 .jour-resultats .sous-entete td { font-size: .7rem; color: var(--texte-3); text-transform: uppercase; letter-spacing: .04em; padding-top: 10px; font-weight: 500; }
 
+/* Toutes les parties */
+.liste-parties { grid-column: 1 / -1; }
+.filtres-parties { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.champ-filtre { height: 36px; padding: 0 14px; border-radius: 999px; color: var(--texte); font: inherit; font-size: .82rem; border: 1px solid var(--bord); outline: none; min-width: 0; }
+.champ-filtre:focus-visible { outline: 2px solid rgba(255, 255, 255, .6); }
+select.champ-filtre { appearance: none; padding-right: 30px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--texte-2) 50%), linear-gradient(135deg, var(--texte-2) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 16px, calc(100% - 11px) 16px; background-size: 5px 5px; background-repeat: no-repeat; }
+select.champ-filtre option { background: #2a2a2e; color: #fff; }
+input.champ-filtre { width: 160px; }
+.lignes-parties { list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 520px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .28) transparent; padding-right: 2px; }
+.ligne-partie { display: grid; grid-template-columns: 92px minmax(140px, 200px) 1fr auto; gap: 6px 14px; align-items: center; padding: 10px 14px; border-radius: 14px;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .07); cursor: pointer; transition: background .2s, border-color .2s; }
+.ligne-partie:hover, .ligne-partie:focus-visible { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .18); outline: none; }
+.ligne-partie b { display: block; font-size: .88rem; font-weight: 600; }
+.ligne-partie small { display: block; font-size: .72rem; color: var(--texte-3); }
+.lp-joueurs { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
+.nb-joueurs { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; font-size: .75rem; font-weight: 600; background: var(--bleu); color: #fff; }
+.pseudo { padding: 3px 10px; border-radius: 999px; font-size: .78rem; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .08); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pseudo.bot { color: var(--texte-3); }
+.sans-pseudo { font-size: .76rem; color: var(--texte-3); }
+.lp-fin { display: flex; align-items: center; gap: 8px; justify-content: flex-end; text-align: right; white-space: nowrap; }
+.fin-ok { color: var(--vert); font-weight: 700; }
+.fin-ko { color: var(--rouge); font-weight: 700; }
+.plus-parties { margin: 12px auto 0; display: flex; }
+
 /* Notes sur le graphique */
 .repere { position: absolute; left: 50%; bottom: calc(var(--h) + 8px); width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--or); box-shadow: 0 0 0 3px rgba(242, 182, 50, .25); pointer-events: none; }
 .note-bulle { color: var(--or) !important; }
@@ -551,6 +577,11 @@ html::-webkit-scrollbar-corner, .fiche::-webkit-scrollbar-corner { background: t
   .temps, .contenus, .sources, .fidelite, .systemes, .navigateurs, .direct-carte, .chaleur, .erreurs, .chargement, .erreurs-pages,
   body[data-onglet="apercu"] .sources, body[data-onglet="pages"] .pages, .appareils, .appli { grid-column: 1 / -1; }
   .grand-chiffre { font-size: 2.1rem; }
+  .liste-parties .entete-carte { flex-direction: column; align-items: stretch; gap: 10px; }
+  .filtres-parties { justify-content: stretch; }
+  .filtres-parties .champ-filtre { flex: 1; }
+  .ligne-partie { grid-template-columns: auto 1fr auto; grid-template-areas: "quand jeu fin" "joueurs joueurs joueurs"; padding: 10px 12px; }
+  .lp-quand { grid-area: quand; } .lp-jeu { grid-area: jeu; } .lp-fin { grid-area: fin; } .lp-joueurs { grid-area: joueurs; }
   .grille-chaleur { grid-template-columns: 28px repeat(24, minmax(0, 1fr)); gap: 2px; }
   .grille-chaleur i { border-radius: 2px; }
   .grille-chaleur span { font-size: .56rem; }

@@ -168,6 +168,19 @@
         <ol class="barres-liste" id="liste-contenus"></ol>
       </section>
 
+      <!-- Toutes les parties, avec leurs joueurs (site de jeux) : tout en un coup d'œil -->
+      <section class="carte verre liste-parties" data-onglets="apercu pages" aria-labelledby="titre-liste-parties">
+        <header class="entete-carte">
+          <div><h2 id="titre-liste-parties">Toutes les parties</h2><p class="note" id="note-liste-parties"></p></div>
+          <div class="filtres-parties">
+            <select id="filtre-jeu" class="champ-filtre verre" aria-label="Jeu"><option value="">Tous les jeux</option></select>
+            <input id="filtre-joueur" class="champ-filtre verre" type="search" placeholder="Pseudo…" aria-label="Chercher un joueur" autocomplete="off">
+          </div>
+        </header>
+        <ol class="lignes-parties" id="lignes-parties"></ol>
+        <button type="button" class="bouton verre petit-bouton plus-parties" id="plus-parties" hidden>Afficher plus</button>
+      </section>
+
       <!-- Parties : durée, fin, rejouées (site de jeux) -->
       <section class="carte verre jeux" data-onglets="pages" aria-labelledby="titre-jeux">
         <header class="entete-carte">
