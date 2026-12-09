@@ -38,7 +38,7 @@ export const SITES = {
     nom: 'Jeux',
     parties: true,
     // jeux en plusieurs manches (ou mains) : la fiche d'une partie montre combien en ont été jouées
-    manches: ['president', 'cranes', 'kassen', 'petitbac', 'puissance4', 'skyjo', 'demineur'],
+    manches: ['president', 'cranes', 'kassen', 'petitbac', 'puissance4', 'skyjo', 'demineur', 'culture', 'pays'],
     mains: ['poker', 'blackjack'],
     // quiz : les résultats montrent un score (bonnes réponses sur le total) au lieu d'un nombre d'essais
     scores: ['culture', 'pays'],
