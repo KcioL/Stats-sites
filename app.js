@@ -650,7 +650,12 @@ $('fiche-fermer').addEventListener('click', () => $('fiche').close());
 // ---------- Résultats des joueurs (Sutom, Pédantix, Cémantix…) : pseudo, essais, temps ----------
 let vueResultats = 'jours';
 const NOMS_RESULTAT = { trouve: '✓ trouvé', rate: '✗ raté', abandon: 'abandon' };
-const NOMS_MODE = { jour: 'du jour', libre: 'libre', course: 'course en ligne' };
+const NOMS_MODE = {
+  jour: 'du jour', libre: 'libre', course: 'course en ligne', solo: 'solo', ligne: 'en ligne',
+  drapeaux: 'Drapeaux', capitales: 'Capitales', carte: 'Carte', geo: 'Géographie', melange: 'Tout mélangé',
+};
+// Jeux à score (quiz : Culture G, Explorateur de pays) : e = bonnes réponses, i = erreurs (config.js : scores)
+const jeuAScore = (page) => ((SITES[selection] || {}).scores || []).includes(page);
 function resultatsDe(page, cles) {
   const res = [];
   for (const c of cles) for (const [id, x] of Object.entries((jours[c] && jours[c].resultats) || {})) {
@@ -663,6 +668,7 @@ function rendreResultats(page, cles, libPeriode) {
   const res = selection === 'tous' ? [] : resultatsDe(page, cles);
   bloc.hidden = !res.length;
   if (!res.length) return;
+  if (jeuAScore(page)) { rendreResultatsScore(res, libPeriode); return; }
   const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
   const temps = (s) => (typeof s === 'number' ? dureeTexte(s) : '–');
   const trouves = res.filter((x) => x.g === 'trouve');
@@ -712,6 +718,57 @@ function rendreResultats(page, cles, libPeriode) {
       `<tr class="res-${x.g}"><td>${x.t ? fmtQ.format(new Date(x.t)) : fmt(x.jour, { day: 'numeric', month: 'short' })}</td><td>${echapper(x.n)}</td><td>${NOMS_RESULTAT[x.g] || x.g}</td><td>${typeof x.e === 'number' ? nf.format(x.e) : '–'}${x.i ? ` <small>(${x.i} indice${x.i > 1 ? 's' : ''})</small>` : ''}</td><td>${temps(x.s)}</td><td>${x.m === 'jour' && x.k ? `du jour n°${x.k}` : (NOMS_MODE[x.m] || '–')}</td></tr>`).join('')}</tbody></table>`;
   }
 }
+// Quiz : un score (bonnes réponses sur le total) au lieu d'un nombre d'essais
+function rendreResultatsScore(res, libPeriode) {
+  const temps = (s) => (typeof s === 'number' ? dureeTexte(s) : '–');
+  const total = (x) => (x.e || 0) + (x.i || 0);
+  const pct = (x) => (total(x) ? (x.e || 0) / total(x) : 0);
+  const score = (x) => (typeof x.e === 'number' ? `<b>${nf.format(x.e)}</b>${total(x) ? `/${nf.format(total(x))}` : ''}` : '–');
+  const mode = (x) => (x.m === 'jour' ? (x.k ? `défi du jour n°${x.k}` : 'défi du jour') : (NOMS_MODE[x.m] || joli(x.m || '–')));
+  // meilleur score d'abord, puis le plus rapide
+  const ordre = (a, b) => (b.e || 0) - (a.e || 0) || pct(b) - pct(a) || (a.s ?? 1e9) - (b.s ?? 1e9);
+  const moy = res.reduce((s, x) => s + pct(x), 0) / res.length;
+  $('fiche-resultats-note').textContent = `${nf.format(res.length)} partie${res.length > 1 ? 's' : ''} sur ${libPeriode} · ${Math.round(moy * 100)} % de bonnes réponses en moyenne`;
+  $('fiche-resultats-choix').querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.vue === vueResultats)));
+  const abandon = (x) => (x.g === 'abandon' ? ' <small>(arrêté en route)</small>' : '');
+  if (vueResultats === 'jours') {
+    const parJour = {};
+    for (const x of res) (parJour[x.jour] = parJour[x.jour] || []).push(x);
+    const auj = jourDe();
+    $('fiche-resultats').innerHTML = Object.keys(parJour).sort().reverse().map((c) => {
+      const liste = parJour[c];
+      const defi = liste.filter((x) => x.m === 'jour').sort(ordre);
+      const autres = liste.filter((x) => x.m !== 'jour').sort(ordre);
+      const num = defi.find((x) => x.k)?.k;
+      const quand = c === auj ? "Aujourd'hui" : c === decaler(auj, -1) ? 'Hier' : fmt(c, { weekday: 'long', day: 'numeric', month: 'long' });
+      const joueurs = new Set(liste.map((x) => x.n.toLowerCase())).size;
+      const ligne = (x, i, medailles) => `<tr class="res-score"><td>${medailles && i < 3 ? ['🥇', '🥈', '🥉'][i] : ''}</td><td>${echapper(x.n)}</td><td>${score(x)}${abandon(x)}</td><td>${Math.round(pct(x) * 100)} %</td><td>${temps(x.s)}</td><td><small>${medailles ? '' : echapper(mode(x))}</small></td></tr>`;
+      return `<section class="jour-resultats">
+        <h4>${quand.charAt(0).toUpperCase() + quand.slice(1)}<small>${num ? ` · défi du jour n°${num}` : ''} · ${joueurs} joueur${joueurs > 1 ? 's' : ''} · ${Math.round((liste.reduce((s, x) => s + pct(x), 0) / liste.length) * 100)} % de bonnes réponses</small></h4>
+        <table><tbody>
+          ${defi.length ? `<tr class="sous-entete"><td colspan="6">Défi du jour</td></tr>${defi.map((x, i) => ligne(x, i, true)).join('')}` : ''}
+          ${autres.length ? `<tr class="sous-entete"><td colspan="6">${defi.length ? 'Autres parties' : 'Parties'}</td></tr>${autres.map((x, i) => ligne(x, i, false)).join('')}` : ''}
+        </tbody></table></section>`;
+    }).join('');
+  } else if (vueResultats === 'joueurs') {
+    const parJoueur = {};
+    for (const x of res) {
+      const k = x.n.toLowerCase();
+      const j = parJoueur[k] || (parJoueur[k] = { n: x.n, parties: 0, somme: 0, meilleur: null, rapide: null });
+      j.parties++; j.somme += pct(x);
+      if (!j.meilleur || ordre(x, j.meilleur) < 0) j.meilleur = x;
+      if (typeof x.s === 'number' && (j.rapide === null || x.s < j.rapide)) j.rapide = x.s;
+    }
+    const lignes = Object.values(parJoueur).sort((a, b) => b.somme / b.parties - a.somme / a.parties || b.parties - a.parties);
+    $('fiche-resultats').innerHTML = `<table><thead><tr><th>Joueur</th><th>Parties</th><th>Bonnes réponses</th><th>Meilleur score</th><th>Plus rapide</th></tr></thead><tbody>${lignes.map((j, i) =>
+      `<tr><td>${i < 3 ? ['🥇', '🥈', '🥉'][i] + ' ' : ''}${echapper(j.n)}</td><td>${nf.format(j.parties)}</td><td>${Math.round((j.somme / j.parties) * 100)} % <small>en moyenne</small></td><td>${score(j.meilleur)}</td><td>${j.rapide !== null ? temps(j.rapide) : '–'}</td></tr>`).join('')}</tbody></table>`;
+  } else {
+    const fmtQ = new Intl.DateTimeFormat('fr-FR', { timeZone: FUSEAU, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    $('fiche-resultats').innerHTML = `<table><thead><tr><th>Quand</th><th>Joueur</th><th>Score</th><th>Temps</th><th>Quiz</th></tr></thead><tbody>${res.slice(0, 300).map((x) =>
+      `<tr class="res-score"><td>${x.t ? fmtQ.format(new Date(x.t)) : fmt(x.jour, { day: 'numeric', month: 'short' })}</td><td>${echapper(x.n)}</td><td>${score(x)} <small>(${Math.round(pct(x) * 100)} %)</small>${abandon(x)}</td><td>${temps(x.s)}</td><td>${echapper(mode(x))}</td></tr>`).join('')}</tbody></table>`;
+  }
+}
+
 $('fiche-resultats-choix').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-vue]');
   if (!b || b.dataset.vue === vueResultats) return;
@@ -1717,6 +1774,21 @@ function completerDemo(id, j, c, visiteurs, mobile, alea, pages, mod) {
         };
       }
     }
+    // quiz : un score (e bonnes réponses, i erreurs)
+    for (const pg of ['culture', 'pays']) {
+      for (let k = 0; k < Math.round((pages[pg] || 0) * 1.2); k++) {
+        const nb = pg === 'culture' ? 10 : [10, 10, 20][Math.floor(alea() * 3)];
+        const e = Math.round(nb * (0.35 + alea() * 0.65));
+        const jour = pg === 'pays' && alea() < 0.5;
+        j.resultats[`demo${c.replace(/-/g, '')}${pg}${k}`] = {
+          p: pg, n: pseudos[Math.floor(alea() * alea() * pseudos.length)], g: alea() < 0.9 ? 'trouve' : 'abandon', e, i: nb - e,
+          s: Math.round(nb * 9 * (0.5 + alea())),
+          m: pg === 'culture' ? (alea() < 0.5 ? 'solo' : 'ligne') : jour ? 'jour' : ['drapeaux', 'capitales', 'carte', 'geo', 'melange'][Math.floor(alea() * 5)],
+          ...(jour ? { k: Math.floor((versDate(c) - Date.UTC(2026, 0, 1)) / 86400000) + 1 } : {}),
+          t: Date.UTC(ay, am - 1, ad, 7 + Math.floor(alea() * 15), Math.floor(alea() * 60)),
+        };
+      }
+    }
   }
   if (DEMO_CONTENUS[id]) {
     j.contenus = {};
@@ -1752,7 +1824,7 @@ function remplirDemo() {
   const alea = () => ((graine = (graine * 16807) % 2147483647) / 2147483647);
   const modeles = {
     jeux: { base: 8, pente: 0.09, weekend: 1.6, appli: 0.22, mobile: 0.72, parties: true,
-      pages: { accueil: 12, uno: 9, skyjo: 7, loupgarou: 6, undercover: 5, president: 5, petitbac: 4, poker: 4, cranes: 3, bataille: 3, puissance4: 3, tokyo: 2, kassen: 2, cluedo: 2, chevaux: 2, blackjack: 2, demineur: 1.5, mastermind: 1, yams: 3, sutom: 4, pedantix: 2, cemantix: 2.5 } },
+      pages: { accueil: 12, uno: 9, skyjo: 7, loupgarou: 6, undercover: 5, president: 5, petitbac: 4, poker: 4, cranes: 3, bataille: 3, puissance4: 3, tokyo: 2, kassen: 2, cluedo: 2, chevaux: 2, blackjack: 2, demineur: 1.5, mastermind: 1, yams: 3, sutom: 4, pedantix: 2, cemantix: 2.5, culture: 3, pays: 3 } },
     pyrolos: { base: 6, pente: 0.03, weekend: 1.8, appli: 0.05, mobile: 0.6,
       pages: { carte: 10, itineraires: 6, meteo: 5, classement: 3, riders: 2, messages: 2, succes: 1.5 } },
     mangazone: { base: 4, pente: 0.02, weekend: 1.3, appli: 0.35, mobile: 0.8,
